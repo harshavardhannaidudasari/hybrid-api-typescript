@@ -64,14 +64,31 @@ async - use `ApiClient.create()`, not `new ApiClient()`.
 | `HYBRID_API_RETRY_BACKOFF_MS` | `300` | Delay between retries |
 | `HYBRID_API_AUTH_USERNAME` / `HYBRID_API_AUTH_PASSWORD` | `emilys` / `emilyspass` | Credentials the auth tests log in with |
 
-## Target API used for this repo's own tests
+## Target APIs used for this repo's own tests
 
-[dummyjson.com](https://dummyjson.com) - a free, no-signup-required fake
-REST API with real CRUD semantics and a working JWT auth flow, used here
-purely to prove the client works end-to-end. (`reqres.in`, the other common
-choice for this, now requires a paid API key for every endpoint - confirmed
-by `curl` returning 401 on a plain `GET /api/users/2` before this project
-was built - so it wasn't used.)
+Three independent, real targets, chosen from
+[public-apis/public-apis](https://github.com/public-apis/public-apis) where
+noted, prove `ApiClient` isn't tied to one specific backend - the same class,
+just constructed with a different base URL, no framework changes needed:
+
+- [dummyjson.com](https://dummyjson.com) - a free, no-signup-required fake
+  REST API with real CRUD semantics and a working JWT auth flow.
+  (`reqres.in`, the other common choice for this, now requires a paid API
+  key for every endpoint - confirmed by `curl` returning 401 on a plain
+  `GET /api/users/2` before this project was built - so it wasn't used.)
+- [jsonplaceholder.typicode.com](https://jsonplaceholder.typicode.com) - a
+  second fake REST API built for the identical purpose as dummyjson.com
+  ("testing and prototyping"), sourced from the public-apis list. Its `/posts`
+  CRUD semantics mirror dummyjson's `/products` closely enough that the same
+  test shapes port over almost unchanged, on a genuinely different host.
+- [postman-echo.com](https://postman-echo.com) - an HTTP echo service used to
+  directly prove each verb sends what `ApiClient` claims: the response
+  reflects the exact query params/JSON body back. **Originally scoped as
+  `httpbin.org`** (also from the public-apis list), but `httpbin.org`'s
+  public instance was found genuinely returning `503 Service Unavailable`
+  when checked live via `curl` immediately before adding this test - not a
+  one-off blip, a retry a few seconds later gave the same result. Substituted
+  Postman's own echo service, which was healthy and behaves identically.
 
 ## Setup
 
@@ -91,35 +108,31 @@ npm test
 
 ## What's actually been verified (last real run)
 
-`npx playwright test` -> **7/7 passed** against the live `dummyjson.com`,
-first run, no fixes needed:
+`npx playwright test` -> **16/16 passed** against three live targets, no
+fixes needed:
 
 ```
-ok  GET /products/1 returns expected fields (297ms)
-ok  POST /products/add returns created id and echoes title (427ms)
-ok  GET /auth/me rejects request with no token (402ms)
-ok  GET /products respects limit param (270ms)
-ok  PUT /products/1 returns updated title (265ms)
-ok  login then /auth/me returns authenticated user (768ms)
-ok  DELETE /products/1 marks isDeleted true (272ms)
-
-7 passed (2.4s)
+16 passed (7.3s)
 ```
 
 | Test | What it proves |
 |---|---|
-| `GET /products/1 returns expected fields` | `GET` + JSON body parsing |
-| `GET /products respects limit param` | Query params |
-| `POST /products/add returns created id and echoes title` | `POST` with a JSON body (`201`) |
-| `PUT /products/1 returns updated title` | `PUT` with a JSON body |
-| `DELETE /products/1 marks isDeleted true` | `DELETE` |
-| `GET /auth/me rejects request with no token` | Protected endpoint correctly `401`s with no auth |
-| `login then /auth/me returns authenticated user` | Full auth flow: login for a real JWT, then `withBearerToken` on a second client instance to hit a protected endpoint |
+| `GET /products/1 returns expected fields` | `GET` + JSON body parsing (dummyjson.com) |
+| `GET /products respects limit param` | Query params (dummyjson.com) |
+| `POST /products/add returns created id and echoes title` | `POST` with a JSON body (`201`) (dummyjson.com) |
+| `PUT /products/1 returns updated title` | `PUT` with a JSON body (dummyjson.com) |
+| `DELETE /products/1 marks isDeleted true` | `DELETE` (dummyjson.com) |
+| `GET /auth/me rejects request with no token` | Protected endpoint correctly `401`s with no auth (dummyjson.com) |
+| `login then /auth/me returns authenticated user` | Full auth flow: login for a real JWT, then `withBearerToken` on a second client instance to hit a protected endpoint (dummyjson.com) |
+| `GET /posts/1` / `GET /posts` (limit) / `POST /posts` / `PUT /posts/1` / `DELETE /posts/1` | Same CRUD shape as the dummyjson.com tests, against jsonplaceholder.typicode.com - proves it's not accidentally coupled to dummyjson.com's specific response shape |
+| `GET /get` / `POST /post` / `PUT /put` / `DELETE /delete` (Postman Echo) | Each verb's query params/body genuinely arrive at the server as sent, against postman-echo.com |
 
 Unlike the Java port (which hit a real "no JSON serializer on classpath"
 bug only visible at request time), this TypeScript port passed clean on the
 first live run - Playwright's `APIRequestContext` serializes a plain object
-passed as `data` to JSON automatically, no extra dependency needed.
+passed as `data` to JSON automatically, no extra dependency needed. The
+jsonplaceholder.typicode.com and postman-echo.com additions also passed
+clean on the first run.
 
 ## CI
 
