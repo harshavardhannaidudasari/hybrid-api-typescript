@@ -1,0 +1,15 @@
+{
+  "name": "hybrid-api-typescript",
+  "version": "1.0.0",
+  "description": "Reusable REST API test client (Playwright Test APIRequestContext), config-driven base URL, retry policy, bearer-token auth",
+  "private": true,
+  "scripts": {
+    "test": "playwright test",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.46.0",
+    "@types/node": "^20.14.15",
+    "typescript": "^5.5.4"
+  }
+}
